@@ -7,757 +7,47 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>消失圈圈叉叉 | Infinite Tic-Tac-Toe</title>
-  <!-- PeerJS (WebRTC P2P) CDN -->
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <style>
-    /* =========================================
-       配色與風格變數 (可直接修改此處調整主題)
-       ========================================= */
-    :root {
-      --bg-dark: #070b14;
-      --bg-radial: radial-gradient(circle at 50% 20%, #131e38 0%, #070b14 70%);
-      --panel-bg: rgba(16, 24, 43, 0.78);
-      --panel-border: rgba(255, 255, 255, 0.1);
-      --cell-bg: rgba(20, 30, 54, 0.65);
-      --cell-hover: rgba(34, 50, 88, 0.85);
-
-      /* 霓虹主色 */
-      --neon-x: #00f0ff;
-      --neon-x-glow: rgba(0, 240, 255, 0.55);
-      --neon-o: #ff2e93;
-      --neon-o-glow: rgba(255, 46, 147, 0.55);
-      --neon-accent: #a855f7;
-      --neon-green: #22c55e;
-      --neon-yellow: #eab308;
-      --neon-red: #ef4444;
-
-      --text-main: #f1f5f9;
-      --text-muted: #94a3b8;
-      --radius-lg: 20px;
-      --radius-md: 14px;
-      --radius-sm: 10px;
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      -webkit-tap-highlight-color: transparent;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-
-    html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      overscroll-behavior: none;
-      touch-action: manipulation;
-      background-color: var(--bg-dark);
-      background-image: var(--bg-radial);
-      color: var(--text-main);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
-    }
-
-    /* 粒子特效全螢幕 Canvas */
-    #particle-canvas {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-      z-index: 50;
-    }
-
-    /* 主容器：適配 iPhone 瀏海與底部安全區 */
-    .app-shell {
-      position: relative;
-      z-index: 10;
-      width: 100%;
-      height: 100%;
-      max-width: 500px;
-      margin: 0 auto;
-      display: flex;
-      flex-direction: column;
-      padding: calc(12px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom));
-    }
-
-    /* 頂部工具列 */
-    .top-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      height: 44px;
-      flex-shrink: 0;
-    }
-
-    .brand-mini {
-      font-size: 0.95rem;
-      font-weight: 700;
-      letter-spacing: 1px;
-      color: var(--text-muted);
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .icon-btn {
-      width: 40px;
-      height: 40px;
-      border-radius: 12px;
-      border: 1px solid var(--panel-border);
-      background: var(--panel-bg);
-      color: var(--text-main);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      font-size: 1.15rem;
-      backdrop-filter: blur(8px);
-      transition: transform 0.15s, border-color 0.2s, background 0.2s;
-    }
-
-    .icon-btn:active {
-      transform: scale(0.92);
-    }
-
-    .top-actions {
-      display: flex;
-      gap: 8px;
-    }
-
-    /* 畫面切換系統 */
-    .screen {
-      display: none;
-      flex: 1;
-      flex-direction: column;
-      justify-content: center;
-      animation: fadeIn 0.25s ease;
-    }
-
-    .screen.active {
-      display: flex;
-    }
-
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(8px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    /* =========================================
-       大廳畫面 (Lobby)
-       ========================================= */
-    .hero-title {
-      text-align: center;
-      margin-bottom: 28px;
-    }
-
-    .hero-title h1 {
-      font-size: 2.2rem;
-      font-weight: 900;
-      letter-spacing: 2px;
-      background: linear-gradient(90deg, var(--neon-x), #ffffff, var(--neon-o));
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      filter: drop-shadow(0 0 18px rgba(0, 240, 255, 0.35));
-      margin-bottom: 6px;
-    }
-
-    .hero-title p {
-      font-size: 0.9rem;
-      color: var(--text-muted);
-      letter-spacing: 1.5px;
-    }
-
-    .menu-stack {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-
-    .menu-card {
-      background: var(--panel-bg);
-      border: 1px solid var(--panel-border);
-      border-radius: var(--radius-lg);
-      padding: 16px 18px;
-      backdrop-filter: blur(10px);
-      transition: transform 0.15s, border-color 0.2s, box-shadow 0.2s;
-    }
-
-    .menu-btn {
-      width: 100%;
-      text-align: left;
-      cursor: pointer;
-      color: var(--text-main);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .menu-btn:active {
-      transform: scale(0.98);
-    }
-
-    .menu-btn.x-accent:hover { border-color: var(--neon-x); box-shadow: 0 0 18px rgba(0, 240, 255, 0.18); }
-    .menu-btn.o-accent:hover { border-color: var(--neon-o); box-shadow: 0 0 18px rgba(255, 46, 147, 0.18); }
-    .menu-btn.p-accent:hover { border-color: var(--neon-accent); box-shadow: 0 0 18px rgba(168, 85, 247, 0.2); }
-
-    .menu-btn-title {
-      font-size: 1.1rem;
-      font-weight: 700;
-      margin-bottom: 3px;
-    }
-
-    .menu-btn-sub {
-      font-size: 0.8rem;
-      color: var(--text-muted);
-    }
-
-    .menu-badge {
-      font-size: 1.4rem;
-      margin-left: 12px;
-    }
-
-    /* AI 難度選擇列 */
-    .ai-diff-row {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      margin-top: 12px;
-    }
-
-    .diff-btn {
-      padding: 10px 6px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--panel-border);
-      background: rgba(255, 255, 255, 0.04);
-      color: var(--text-main);
-      font-size: 0.88rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.15s;
-    }
-
-    .diff-btn:active { transform: scale(0.95); }
-    .diff-btn.easy:hover { border-color: var(--neon-green); color: var(--neon-green); }
-    .diff-btn.medium:hover { border-color: var(--neon-yellow); color: var(--neon-yellow); }
-    .diff-btn.hard:hover { border-color: var(--neon-o); color: var(--neon-o); }
-
-    /* =========================================
-       對戰畫面 (Game Board)
-       ========================================= */
-    #screen-game {
-      justify-content: space-between;
-      padding-top: 8px;
-    }
-
-    /* 連線狀態列 (僅線上模式顯示) */
-    .net-bar {
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      background: var(--panel-bg);
-      border: 1px solid var(--panel-border);
-      border-radius: var(--radius-md);
-      padding: 8px 12px;
-      font-size: 0.8rem;
-      margin-bottom: 10px;
-    }
-
-    .net-bar.visible {
-      display: flex;
-    }
-
-    .net-status {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      font-weight: 600;
-    }
-
-    .status-dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      background: var(--neon-green);
-      box-shadow: 0 0 8px var(--neon-green);
-    }
-
-    .status-dot.warn { background: var(--neon-yellow); box-shadow: 0 0 8px var(--neon-yellow); }
-    .status-dot.err { background: var(--neon-red); box-shadow: 0 0 8px var(--neon-red); }
-
-    .net-right {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      color: var(--text-muted);
-    }
-
-    .room-pill {
-      background: rgba(255, 255, 255, 0.08);
-      padding: 3px 8px;
-      border-radius: 6px;
-      font-family: monospace;
-      font-size: 0.85rem;
-      color: var(--text-main);
-      cursor: pointer;
-    }
-
-    /* 雙方計分與回合卡片 */
-    .scoreboard {
-      display: grid;
-      grid-template-columns: 1fr auto 1fr;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-
-    .player-card {
-      background: var(--panel-bg);
-      border: 1.5px solid var(--panel-border);
-      border-radius: var(--radius-md);
-      padding: 10px 12px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      transition: all 0.25s ease;
-      opacity: 0.65;
-    }
-
-    .player-card.active-x {
-      opacity: 1;
-      border-color: var(--neon-x);
-      box-shadow: 0 0 18px rgba(0, 240, 255, 0.28);
-      transform: translateY(-2px);
-    }
-
-    .player-card.active-o {
-      opacity: 1;
-      border-color: var(--neon-o);
-      box-shadow: 0 0 18px rgba(255, 46, 147, 0.28);
-      transform: translateY(-2px);
-    }
-
-    .player-label {
-      font-size: 0.78rem;
-      color: var(--text-muted);
-      margin-bottom: 2px;
-      white-space: nowrap;
-    }
-
-    .player-score-row {
-      display: flex;
-      align-items: baseline;
-      gap: 8px;
-    }
-
-    .mark-tag {
-      font-size: 1.2rem;
-      font-weight: 900;
-    }
-
-    .mark-tag.x { color: var(--neon-x); text-shadow: 0 0 10px var(--neon-x-glow); }
-    .mark-tag.o { color: var(--neon-o); text-shadow: 0 0 10px var(--neon-o-glow); }
-
-    .score-num {
-      font-size: 1.45rem;
-      font-weight: 800;
-    }
-
-    /* 3 顆棋子數量指示點 */
-    .piece-dots {
-      display: flex;
-      gap: 5px;
-      margin-top: 5px;
-    }
-
-    .p-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.14);
-      transition: all 0.2s;
-    }
-
-    .p-dot.filled-x { background: var(--neon-x); box-shadow: 0 0 6px var(--neon-x); }
-    .p-dot.filled-o { background: var(--neon-o); box-shadow: 0 0 6px var(--neon-o); }
-
-    .vs-badge {
-      font-size: 0.78rem;
-      font-weight: 800;
-      color: var(--text-muted);
-      letter-spacing: 1px;
-    }
-
-    /* 回合提示文字 */
-    .turn-banner {
-      text-align: center;
-      font-size: 0.92rem;
-      font-weight: 600;
-      min-height: 24px;
-      margin-bottom: 10px;
-      color: var(--text-main);
-    }
-
-    /* 3x3 棋盤容器 */
-    .board-wrap {
-      position: relative;
-      width: 100%;
-      max-width: min(88vw, 390px);
-      aspect-ratio: 1 / 1;
-      margin: auto;
-    }
-
-    .board {
-      width: 100%;
-      height: 100%;
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      grid-template-rows: repeat(3, 1fr);
-      gap: 12px;
-      padding: 12px;
-      background: rgba(12, 19, 36, 0.75);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 24px;
-      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45), inset 0 0 24px rgba(0, 240, 255, 0.05);
-    }
-
-    .cell {
-      position: relative;
-      background: var(--cell-bg);
-      border: 1px solid rgba(255, 255, 255, 0.07);
-      border-radius: 16px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      transition: background 0.15s, transform 0.12s, border-color 0.2s;
-      overflow: hidden;
-    }
-
-    .cell:active:not(.occupied) {
-      transform: scale(0.94);
-      background: var(--cell-hover);
-    }
-
-    .cell.occupied {
-      cursor: default;
-    }
-
-    /* 棋子 SVG 與動畫 */
-    .piece-svg {
-      width: 64%;
-      height: 64%;
-      pointer-events: none;
-      animation: popIn 0.22s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
-    }
-
-    .piece-x {
-      stroke: var(--neon-x);
-      filter: drop-shadow(0 0 10px var(--neon-x-glow));
-    }
-
-    .piece-o {
-      stroke: var(--neon-o);
-      filter: drop-shadow(0 0 10px var(--neon-o-glow));
-    }
-
-    @keyframes popIn {
-      0% { transform: scale(0.35); opacity: 0; }
-      100% { transform: scale(1); opacity: 1; }
-    }
-
-    /* 消散殘影特效 */
-    .vanish-ghost {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      pointer-events: none;
-      animation: vanishOut 0.32s ease-out forwards;
-    }
-
-    @keyframes vanishOut {
-      0% { opacity: 0.75; transform: scale(1) rotate(0deg); filter: blur(0px); }
-      100% { opacity: 0; transform: scale(0.2) rotate(28deg); filter: blur(5px); }
-    }
-
-    /* 勝利發光連線 SVG 覆蓋層 */
-    #win-line-svg {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-      z-index: 20;
-    }
-
-    .win-line-path {
-      stroke-width: 10;
-      stroke-linecap: round;
-      fill: none;
-      stroke-dasharray: 600;
-      stroke-dashoffset: 600;
-      animation: drawWinLine 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
-
-    @keyframes drawWinLine {
-      to { stroke-dashoffset: 0; }
-    }
-
-    /* 底部操作列 */
-    .game-footer {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-top: 14px;
-      flex-shrink: 0;
-    }
-
-    .btn {
-      padding: 13px 16px;
-      border-radius: var(--radius-md);
-      border: 1px solid var(--panel-border);
-      background: var(--panel-bg);
-      color: var(--text-main);
-      font-size: 0.95rem;
-      font-weight: 700;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      transition: transform 0.14s, background 0.2s, border-color 0.2s;
-    }
-
-    .btn:active { transform: scale(0.96); }
-
-    .btn-primary {
-      background: linear-gradient(135deg, rgba(0, 240, 255, 0.22), rgba(168, 85, 247, 0.26));
-      border-color: rgba(0, 240, 255, 0.5);
-    }
-
-    .btn-danger {
-      border-color: rgba(239, 68, 68, 0.45);
-      color: #fca5a5;
-    }
-
-    /* =========================================
-       彈窗系統 (Modals)
-       ========================================= */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(4, 7, 15, 0.78);
-      backdrop-filter: blur(8px);
-      z-index: 100;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      animation: fadeIn 0.2s ease;
-    }
-
-    .modal-backdrop.open {
-      display: flex;
-    }
-
-    .modal-box {
-      width: 100%;
-      max-width: 380px;
-      background: #0f172a;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 22px;
-      padding: 22px;
-      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
-    }
-
-    .modal-title {
-      font-size: 1.25rem;
-      font-weight: 800;
-      margin-bottom: 12px;
-      text-align: center;
-    }
-
-    .modal-body {
-      font-size: 0.9rem;
-      line-height: 1.65;
-      color: var(--text-muted);
-      margin-bottom: 18px;
-    }
-
-    .modal-body ul {
-      padding-left: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .modal-body strong {
-      color: var(--text-main);
-    }
-
-    /* 線上配對專用樣式 */
-    .room-code-display {
-      font-family: monospace;
-      font-size: 2.2rem;
-      font-weight: 900;
-      letter-spacing: 6px;
-      text-align: center;
-      color: var(--neon-x);
-      text-shadow: 0 0 16px var(--neon-x-glow);
-      background: rgba(0, 240, 255, 0.08);
-      border: 1px dashed rgba(0, 240, 255, 0.4);
-      border-radius: 14px;
-      padding: 12px;
-      margin: 12px 0;
-    }
-
-    .room-input {
-      width: 100%;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1.5px solid rgba(255, 255, 255, 0.16);
-      border-radius: 12px;
-      padding: 12px 14px;
-      color: var(--text-main);
-      font-size: 1.35rem;
-      font-family: monospace;
-      font-weight: 800;
-      letter-spacing: 5px;
-      text-align: center;
-      text-transform: uppercase;
-      outline: none;
-      margin-bottom: 10px;
-    }
-
-    .room-input:focus {
-      border-color: var(--neon-x);
-    }
-
-    .divider {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      color: var(--text-muted);
-      font-size: 0.78rem;
-      margin: 14px 0;
-    }
-
-    .divider::before, .divider::after {
-      content: "";
-      flex: 1;
-      height: 1px;
-      background: rgba(255, 255, 255, 0.1);
-    }
-
-    .btn-row {
-      display: flex;
-      gap: 8px;
-    }
-
-    .btn-row .btn {
-      flex: 1;
-      padding: 11px 10px;
-      font-size: 0.88rem;
-    }
-
-    .status-hint {
-      text-align: center;
-      font-size: 0.83rem;
-      color: var(--neon-x);
-      min-height: 20px;
-      margin-top: 8px;
-    }
-
-    /* 結算彈窗 */
-    .winner-crown {
-      font-size: 2.8rem;
-      text-align: center;
-      margin-bottom: 6px;
-    }
-
-    .winner-text {
-      font-size: 1.5rem;
-      font-weight: 900;
-      text-align: center;
-      margin-bottom: 6px;
-    }
-
-    .winner-sub {
-      text-align: center;
-      font-size: 0.9rem;
-      color: var(--text-muted);
-      margin-bottom: 18px;
-    }
-
-    /* 吐司通知 (Toast) */
-    #toast {
-      position: fixed;
-      top: calc(18px + env(safe-area-inset-top));
-      left: 50%;
-      transform: translateX(-50%) translateY(-80px);
-      background: rgba(15, 23, 42, 0.95);
-      border: 1px solid rgba(0, 240, 255, 0.45);
-      color: var(--text-main);
-      padding: 9px 18px;
-      border-radius: 999px;
-      font-size: 0.85rem;
-      font-weight: 600;
-      z-index: 200;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
-      pointer-events: none;
-      white-space: nowrap;
-    }
-
-    #toast.show {
-      transform: translateX(-50%) translateY(0);
-    }
-
-    /* 斷線重連橫幅 */
-    .reconnect-banner {
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      background: rgba(239, 68, 68, 0.18);
-      border: 1px solid rgba(239, 68, 68, 0.55);
-      border-radius: var(--radius-sm);
-      padding: 8px 12px;
-      margin-bottom: 8px;
-      font-size: 0.82rem;
-      color: #fecaca;
-    }
-
-    .reconnect-banner.show {
-      display: flex;
-    }
-
-    .reconnect-btn {
-      background: var(--neon-red);
-      color: #fff;
-      border: none;
-      border-radius: 8px;
-      padding: 5px 10px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-  </style>
+  <link rel="stylesheet" href="./style.css" />
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 </head>
-<body>
+<body data-theme="midnight">
+  <!-- 共用 SVG 漸層定義（避免單顆棋子消失時破壞其他棋子的漸層） -->
+  <svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
+    <defs>
+      <linearGradient id="grad-gold-x" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#fef08a" />
+        <stop offset="50%" stop-color="#f59e0b" />
+        <stop offset="100%" stop-color="#fde047" />
+      </linearGradient>
+      <linearGradient id="grad-gold-o" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#fed7aa" />
+        <stop offset="50%" stop-color="#f97316" />
+        <stop offset="100%" stop-color="#fbbf24" />
+      </linearGradient>
+      <linearGradient id="grad-prism-x" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#00f0ff" />
+        <stop offset="50%" stop-color="#818cf8" />
+        <stop offset="100%" stop-color="#34d399" />
+      </linearGradient>
+      <linearGradient id="grad-prism-o" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#ff2e93" />
+        <stop offset="50%" stop-color="#f59e0b" />
+        <stop offset="100%" stop-color="#e879f9" />
+      </linearGradient>
+    </defs>
+  </svg>
+
   <canvas id="particle-canvas"></canvas>
-  <div id="toast">已複製！</div>
+  <div id="toast"></div>
 
   <div class="app-shell">
     <!-- 頂部工具列 -->
     <header class="top-bar">
-      <div class="brand-mini">
-        <span>✦</span> INFINITE TTT
-      </div>
+      <div class="brand-mini"><span>✦</span> INFINITE TTT</div>
       <div class="top-actions">
-        <button class="icon-btn" id="btn-rules" title="遊戲規則" aria-label="遊戲規則">❓</button>
-        <button class="icon-btn" id="btn-sound" title="音效開關" aria-label="音效開關">🔊</button>
+        <button class="icon-btn" id="btn-account" title="帳號與戰績">👤</button>
+        <button class="icon-btn" id="btn-rules" title="遊戲規則">❓</button>
+        <button class="icon-btn" id="btn-sound" title="音效開關">🔊</button>
       </div>
     </header>
 
@@ -765,42 +55,71 @@
          1. 大廳畫面 (Lobby)
          ===================================== -->
     <main id="screen-lobby" class="screen active">
+      <!-- 玩家資訊卡 -->
+      <section class="profile-bar" id="profile-bar">
+        <div class="profile-left">
+          <div class="profile-name-row">
+            <span id="hud-name">訪客玩家</span>
+            <span class="cloud-pill" id="hud-cloud-badge">本地</span>
+          </div>
+          <div class="profile-sub">
+            <span class="rank-badge" id="hud-rank">白銀</span>
+            <span id="hud-elo">ELO 1000</span>
+          </div>
+        </div>
+        <div class="coin-pill">🪙 <span id="hud-coins">100</span></div>
+      </section>
+
+      <!-- 快捷生態列：簽到 / 商店 / 排行榜 -->
+      <section class="eco-row">
+        <button class="eco-btn" id="btn-daily">
+          <span class="eco-icon">🎁</span>
+          <span>每日簽到</span>
+          <span class="notify-dot" id="daily-dot"></span>
+        </button>
+        <button class="eco-btn" id="btn-shop">
+          <span class="eco-icon">🎨</span>
+          <span>造型商店</span>
+        </button>
+        <button class="eco-btn" id="btn-leaderboard">
+          <span class="eco-icon">🏆</span>
+          <span>排行榜</span>
+        </button>
+      </section>
+
       <div class="hero-title">
         <h1>消失圈圈叉叉</h1>
         <p>INFINITE TIC-TAC-TOE</p>
       </div>
 
       <div class="menu-stack">
-        <!-- 單機雙人 -->
         <button class="menu-card menu-btn x-accent" id="btn-mode-local">
           <div>
             <div class="menu-btn-title">單機雙人對戰</div>
-            <div class="menu-btn-sub">同一支手機，與朋友輪流對決</div>
+            <div class="menu-btn-sub">同一支手機輪流對決（勝場 +5 🪙）</div>
           </div>
           <div class="menu-badge">⚔️</div>
         </button>
 
-        <!-- 單人對戰電腦 -->
         <div class="menu-card">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div class="menu-head">
             <div>
               <div class="menu-btn-title">挑戰 AI 電腦</div>
-              <div class="menu-btn-sub">選擇難度，困難模式搭載消失演算法</div>
+              <div class="menu-btn-sub">困難模式搭載消失順序 Minimax 演算法</div>
             </div>
             <div class="menu-badge">🤖</div>
           </div>
           <div class="ai-diff-row">
-            <button class="diff-btn easy" data-diff="easy">簡單</button>
-            <button class="diff-btn medium" data-diff="medium">中等</button>
-            <button class="diff-btn hard" data-diff="hard">困難</button>
+            <button class="diff-btn easy" data-diff="easy">簡單<small>+10🪙</small></button>
+            <button class="diff-btn medium" data-diff="medium">中等<small>+20🪙</small></button>
+            <button class="diff-btn hard" data-diff="hard">困難<small>+35🪙</small></button>
           </div>
         </div>
 
-        <!-- 雙機線上連線 -->
         <button class="menu-card menu-btn o-accent" id="btn-mode-online">
           <div>
-            <div class="menu-btn-title">雙機線上連線 (P2P)</div>
-            <div class="menu-btn-sub">WebRTC 直連零延遲・4碼房號快速配對</div>
+            <div class="menu-btn-title">雙機線上排位 (P2P)</div>
+            <div class="menu-btn-sub">WebRTC 零延遲・同步造型特效・結算 ELO 與 +50🪙</div>
           </div>
           <div class="menu-badge">🌐</div>
         </button>
@@ -812,7 +131,6 @@
          ===================================== -->
     <main id="screen-game" class="screen">
       <div>
-        <!-- 連線狀態列 -->
         <div class="net-bar" id="net-bar">
           <div class="net-status">
             <span class="status-dot" id="net-dot"></span>
@@ -824,16 +142,15 @@
           </div>
         </div>
 
-        <!-- 斷線重連提示 -->
         <div class="reconnect-banner" id="reconnect-banner">
           <span>連線中斷，請檢查網路</span>
           <button class="reconnect-btn" id="btn-reconnect">重新連線</button>
         </div>
 
-        <!-- 計分與回合卡片 -->
         <div class="scoreboard">
           <div class="player-card" id="card-x">
             <div class="player-label" id="label-x">玩家 X</div>
+            <div class="player-elo" id="elo-x"></div>
             <div class="player-score-row">
               <span class="mark-tag x">X</span>
               <span class="score-num" id="score-x">0</span>
@@ -847,6 +164,7 @@
 
           <div class="player-card" id="card-o">
             <div class="player-label" id="label-o">玩家 O</div>
+            <div class="player-elo" id="elo-o"></div>
             <div class="player-score-row">
               <span class="mark-tag o">O</span>
               <span class="score-num" id="score-o">0</span>
@@ -860,13 +178,11 @@
         <div class="turn-banner" id="turn-banner">輪到 X 落子</div>
       </div>
 
-      <!-- 3x3 棋盤 -->
       <div class="board-wrap" id="board-wrap">
         <div class="board" id="board"></div>
         <svg id="win-line-svg"></svg>
       </div>
 
-      <!-- 底部操作按鈕 -->
       <div class="game-footer">
         <button class="btn" id="btn-restart">🔄 重新開始</button>
         <button class="btn btn-danger" id="btn-back-lobby">🏠 返回大廳</button>
@@ -883,11 +199,12 @@
       <div class="modal-body">
         <ul>
           <li><strong>最多 3 顆棋子：</strong>每位玩家在場上最多同時存在 3 顆棋子。</li>
-          <li><strong>下 4 消 1（無提示）：</strong>當你下第 4 顆棋子時，最早下的第 1 顆會立刻消散，原格子恢復空白；<strong>場上不會提示哪顆將消失</strong>，需自行記住順序。</li>
-          <li><strong>分出勝負：</strong>場上現存的三顆同色棋子連成一線（橫、直、斜）即獲勝，<strong>絕無平手</strong>！</li>
+          <li><strong>下 4 消 1（無提示）：</strong>下第 4 顆棋子時，最早下的第 1 顆立即消散，原格子恢復空白；場上不會提示哪顆將消失。</li>
+          <li><strong>分出勝負：</strong>現存三顆同色棋子連成一線（橫、直、斜）即獲勝，絕無平手。</li>
+          <li><strong>金幣與排位：</strong>每日簽到、對戰皆可賺取金幣購買造型與特效；線上 1v1 會結算 ELO 積分。</li>
         </ul>
       </div>
-      <button class="btn btn-primary" style="width:100%" id="btn-close-rules">了解了！</button>
+      <button class="btn btn-primary full" id="btn-close-rules">了解了！</button>
     </div>
   </div>
 
@@ -898,31 +215,25 @@
     <div class="modal-box">
       <div class="modal-title">🌐 線上連線 1v1</div>
 
-      <!-- 選擇建立或加入 -->
       <div id="online-step-choose">
-        <button class="btn btn-primary" style="width:100%; margin-bottom:4px;" id="btn-create-room">
-          ✨ 建立房間（擔任 X）
-        </button>
-
+        <button class="btn btn-primary full" id="btn-create-room">✨ 建立房間（擔任 X）</button>
         <div class="divider">或輸入朋友的 4 碼房號</div>
-
         <input type="text" id="input-room-code" class="room-input" maxlength="4" placeholder="A7K9" autocomplete="off" />
-        <button class="btn" style="width:100%;" id="btn-join-room">🚀 加入房間（擔任 O）</button>
+        <button class="btn full" id="btn-join-room">🚀 加入房間（擔任 O）</button>
         <div class="status-hint" id="online-join-status"></div>
       </div>
 
-      <!-- 等待對手加入 -->
       <div id="online-step-wait" style="display:none;">
-        <div style="text-align:center; font-size:0.85rem; color:var(--text-muted);">將房號或邀請連結傳給對手</div>
+        <div class="muted-center">將房號或邀請連結傳給對手</div>
         <div class="room-code-display" id="display-room-code">----</div>
-        <div class="btn-row" style="margin-bottom:10px;">
+        <div class="btn-row">
           <button class="btn" id="btn-copy-code">📋 複製房號</button>
           <button class="btn btn-primary" id="btn-copy-link">🔗 複製連結</button>
         </div>
         <div class="status-hint" id="online-wait-status">正在建立 P2P 通道...</div>
       </div>
 
-      <button class="btn btn-danger" style="width:100%; margin-top:14px;" id="btn-close-online">取消</button>
+      <button class="btn btn-danger full mt-12" id="btn-close-online">取消</button>
     </div>
   </div>
 
@@ -934,1084 +245,77 @@
       <div class="winner-crown" id="go-icon">🏆</div>
       <div class="winner-text" id="go-title">玩家 X 獲勝！</div>
       <div class="winner-sub" id="go-score">目前戰績：X 1 - 0 O</div>
-      <div style="display:flex; flex-direction:column; gap:10px;">
-        <button class="btn btn-primary" id="btn-play-again">⚡ 再來一局</button>
-        <button class="btn" id="btn-go-lobby">🏠 返回大廳</button>
+      <div class="reward-pills" id="go-rewards"></div>
+      <div class="stack-10">
+        <button class="btn btn-primary full" id="btn-play-again">⚡ 再來一局</button>
+        <button class="btn full" id="btn-go-lobby">🏠 返回大廳</button>
       </div>
     </div>
   </div>
 
-  <script>
-    /* =================================================================
-       1. Web Audio API 程式合成音效引擎 (零外部音檔、支援 iOS/Android)
-       ================================================================= */
-    const SoundFX = (() => {
-      let ctx = null;
-      let enabled = true;
-
-      function init() {
-        if (!ctx) {
-          const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          if (AudioCtx) ctx = new AudioCtx();
-        }
-        if (ctx && ctx.state === 'suspended') {
-          ctx.resume().catch(() => {});
-        }
-      }
-
-      // 首次觸碰自動解鎖 iOS AudioContext
-      ['touchstart', 'mousedown', 'keydown'].forEach(evt => {
-        window.addEventListener(evt, init, { once: true, passive: true });
-      });
-
-      function playPlace(player) {
-        if (!enabled) return;
-        init();
-        if (!ctx) return;
-        const now = ctx.currentTime;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = player === 'X' ? 'triangle' : 'sine';
-        const baseFreq = player === 'X' ? 520 : 390;
-        osc.frequency.setValueAtTime(baseFreq, now);
-        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.45, now + 0.08);
-        gain.gain.setValueAtTime(0.22, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.15);
-      }
-
-      function playVanish() {
-        if (!enabled) return;
-        init();
-        if (!ctx) return;
-        const now = ctx.currentTime;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sawtooth';
-        const filter = ctx.createBiquadFilter();
-        filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(900, now);
-        filter.frequency.exponentialRampToValueAtTime(140, now + 0.22);
-
-        osc.frequency.setValueAtTime(280, now);
-        osc.frequency.exponentialRampToValueAtTime(75, now + 0.22);
-        gain.gain.setValueAtTime(0.11, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
-
-        osc.connect(filter);
-        filter.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.24);
-      }
-
-      function playWin() {
-        if (!enabled) return;
-        init();
-        if (!ctx) return;
-        const notes = [523.25, 659.25, 783.99, 1046.5]; // C5 E5 G5 C6
-        notes.forEach((freq, i) => {
-          const now = ctx.currentTime + i * 0.09;
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(freq, now);
-          gain.gain.setValueAtTime(0.2, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now);
-          osc.stop(now + 0.36);
-        });
-      }
-
-      function playClick() {
-        if (!enabled) return;
-        init();
-        if (!ctx) return;
-        const now = ctx.currentTime;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(640, now);
-        gain.gain.setValueAtTime(0.08, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.055);
-      }
-
-      function toggle() {
-        enabled = !enabled;
-        if (enabled) playClick();
-        return enabled;
-      }
-
-      return { playPlace, playVanish, playWin, playClick, toggle };
-    })();
-
-    /* =================================================================
-       2. Canvas 粒子動態特效系統
-       ================================================================= */
-    const Particles = (() => {
-      const canvas = document.getElementById('particle-canvas');
-      const ctx = canvas.getContext('2d');
-      let list = [];
-      let rafId = null;
-
-      function resize() {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        canvas.width = window.innerWidth * dpr;
-        canvas.height = window.innerHeight * dpr;
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      }
-      window.addEventListener('resize', resize);
-      resize();
-
-      function emit(x, y, color, count = 18, speed = 4.2) {
-        for (let i = 0; i < count; i++) {
-          const angle = Math.random() * Math.PI * 2;
-          const vel = (0.35 + Math.random() * 0.85) * speed;
-          list.push({
-            x, y,
-            vx: Math.cos(angle) * vel,
-            vy: Math.sin(angle) * vel,
-            size: 2 + Math.random() * 3.5,
-            color,
-            alpha: 1,
-            decay: 0.02 + Math.random() * 0.022
-          });
-        }
-        if (!rafId) loop();
-      }
-
-      function fireworks(color) {
-        const w = window.innerWidth;
-        const h = window.innerHeight;
-        [0.25, 0.5, 0.75].forEach((ratio, idx) => {
-          setTimeout(() => {
-            emit(w * ratio, h * (0.3 + Math.random() * 0.25), color, 34, 6.2);
-          }, idx * 160);
-        });
-      }
-
-      function loop() {
-        ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-        for (let i = list.length - 1; i >= 0; i--) {
-          const p = list[i];
-          p.x += p.vx;
-          p.y += p.vy;
-          p.vx *= 0.96;
-          p.vy = p.vy * 0.96 + 0.06;
-          p.alpha -= p.decay;
-          if (p.alpha <= 0) {
-            list.splice(i, 1);
-            continue;
-          }
-          ctx.save();
-          ctx.globalAlpha = p.alpha;
-          ctx.fillStyle = p.color;
-          ctx.shadowBlur = 10;
-          ctx.shadowColor = p.color;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-        }
-        if (list.length > 0) {
-          rafId = requestAnimationFrame(loop);
-        } else {
-          rafId = null;
-        }
-      }
-
-      return { emit, fireworks };
-    })();
-
-    /* =================================================================
-       3. 核心遊戲邏輯 & AI (含消失機制 Minimax + Alpha-Beta 剪枝)
-       ================================================================= */
-    const WIN_LINES = [
-      [0, 1, 2], [3, 4, 5], [6, 7, 8],
-      [0, 3, 6], [1, 4, 7], [2, 5, 8],
-      [0, 4, 8], [2, 4, 6]
-    ];
-
-    const Game = {
-      mode: 'local',        // 'local' | 'ai' | 'online'
-      aiDiff: 'hard',       // 'easy' | 'medium' | 'hard'
-      queues: { X: [], O: [] },
-      turn: 'X',
-      starter: 'X',
-      step: 0,
-      scores: { X: 0, O: 0 },
-      gameOver: false,
-      myRole: 'X',          // online / ai 模式下玩家扮演的角色
-      isLocked: false,      // AI 思考中或防連點鎖定
-      rematchMe: false,
-      rematchPeer: false
-    };
-
-    function getWinningLine(queue) {
-      if (queue.length < 3) return null;
-      const set = new Set(queue);
-      for (const line of WIN_LINES) {
-        if (set.has(line[0]) && set.has(line[1]) && set.has(line[2])) {
-          return line;
-        }
-      }
-      return null;
-    }
-
-    function getOccupiedSet(qx, qo) {
-      const s = new Set();
-      for (const i of qx) s.add(i);
-      for (const i of qo) s.add(i);
-      return s;
-    }
-
-    // AI 演算法模組
-    const AI = (() => {
-      function getAvailableMoves(qx, qo) {
-        const occ = getOccupiedSet(qx, qo);
-        const moves = [];
-        for (let i = 0; i < 9; i++) {
-          if (!occ.has(i)) moves.push(i);
-        }
-        return moves;
-      }
-
-      function applyMove(queue, idx) {
-        return queue.length === 3 ? [queue[1], queue[2], idx] : [...queue, idx];
-      }
-
-      // 評估非終止局面的啟發式分數 (AI 為 'O'，玩家為 'X')
-      function evaluate(qx, qo, turn) {
-        let score = 0;
-        const keepO = (qo.length === 3 && turn === 'O') ? qo.slice(1) : qo;
-        const keepX = (qx.length === 3 && turn === 'X') ? qx.slice(1) : qx;
-        const setO = new Set(keepO);
-        const setX = new Set(keepX);
-
-        for (const [a, b, c] of WIN_LINES) {
-          const oCnt = (setO.has(a) ? 1 : 0) + (setO.has(b) ? 1 : 0) + (setO.has(c) ? 1 : 0);
-          const xCnt = (setX.has(a) ? 1 : 0) + (setX.has(b) ? 1 : 0) + (setX.has(c) ? 1 : 0);
-          if (oCnt === 2 && xCnt === 0) score += 12;
-          if (xCnt === 2 && oCnt === 0) score -= 14;
-        }
-        if (setO.has(4)) score += 4;
-        if (setX.has(4)) score -= 4;
-        return score;
-      }
-
-      function minimax(qx, qo, isMax, depth, maxDepth, alpha, beta) {
-        if (getWinningLine(qo)) return 100 - depth;
-        if (getWinningLine(qx)) return depth - 100;
-        if (depth >= maxDepth) return evaluate(qx, qo, isMax ? 'O' : 'X');
-
-        const moves = getAvailableMoves(qx, qo);
-        if (isMax) {
-          let best = -Infinity;
-          for (const m of moves) {
-            const nextO = applyMove(qo, m);
-            const val = minimax(qx, nextO, false, depth + 1, maxDepth, alpha, beta);
-            if (val > best) best = val;
-            if (best > alpha) alpha = best;
-            if (beta <= alpha) break;
-          }
-          return best;
-        } else {
-          let best = Infinity;
-          for (const m of moves) {
-            const nextX = applyMove(qx, m);
-            const val = minimax(nextX, qo, true, depth + 1, maxDepth, alpha, beta);
-            if (val < best) best = val;
-            if (best < beta) beta = best;
-            if (beta <= alpha) break;
-          }
-          return best;
-        }
-      }
-
-      function chooseMove(qx, qo, diff) {
-        const moves = getAvailableMoves(qx, qo);
-        if (moves.length === 0) return -1;
-
-        if (diff === 'easy') {
-          if (Math.random() < 0.3) {
-            for (const m of moves) {
-              if (getWinningLine(applyMove(qo, m))) return m;
-            }
-          }
-          return moves[Math.floor(Math.random() * moves.length)];
-        }
-
-        if (diff === 'medium') {
-          for (const m of moves) {
-            if (getWinningLine(applyMove(qo, m))) return m;
-          }
-          for (const m of moves) {
-            if (getWinningLine(applyMove(qx, m))) return m;
-          }
-          if (moves.includes(4) && Math.random() < 0.65) return 4;
-          return moves[Math.floor(Math.random() * moves.length)];
-        }
-
-        let bestScore = -Infinity;
-        let bestMoves = [];
-        for (const m of moves) {
-          const nextO = applyMove(qo, m);
-          const score = minimax(qx, nextO, false, 1, 6, -Infinity, Infinity);
-          if (score > bestScore) {
-            bestScore = score;
-            bestMoves = [m];
-          } else if (score === bestScore) {
-            bestMoves.push(m);
-          }
-        }
-        return bestMoves[Math.floor(Math.random() * bestMoves.length)];
-      }
-
-      return { chooseMove };
-    })();
-
-    /* =================================================================
-       4. PeerJS (WebRTC P2P) 低延遲連線模組
-       ================================================================= */
-    const Net = (() => {
-      const PREFIX = 'inf-ttt-room-v1-';
-      const ICE_SERVERS = [
-        { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' },
-        { urls: 'stun:stun2.l.google.com:19302' },
-        { urls: 'stun:stun3.l.google.com:19302' },
-        { urls: 'stun:stun4.l.google.com:19302' }
-      ];
-
-      let peer = null;
-      let conn = null;
-      let roomCode = '';
-      let isHost = false;
-      let pingTimer = null;
-      let lastPongAt = 0;
-
-      function genRoomCode() {
-        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-        let code = '';
-        for (let i = 0; i < 4; i++) {
-          code += chars[Math.floor(Math.random() * chars.length)];
-        }
-        return code;
-      }
-
-      function cleanup() {
-        clearInterval(pingTimer);
-        pingTimer = null;
-        if (conn) {
-          try { conn.close(); } catch (_) {}
-          conn = null;
-        }
-        if (peer) {
-          try { peer.destroy(); } catch (_) {}
-          peer = null;
-        }
-      }
-
-      function createPeer(id = undefined) {
-        return new Peer(id, {
-          debug: 0,
-          config: { iceServers: ICE_SERVERS }
-        });
-      }
-
-      function bindConnection(connection) {
-        conn = connection;
-        lastPongAt = Date.now();
-
-        conn.on('open', () => {
-          UI.hideReconnect();
-          UI.setNetStatus('ok', 'P2P 已連線');
-          startHeartbeat();
-
-          if (isHost) {
-            send({ type: 'START', starter: 'X' });
-            startGame('online', 'X');
-          }
-        });
-
-        conn.on('data', handlePacket);
-
-        conn.on('close', () => {
-          handleDisconnect('對手已離線或連線中斷');
-        });
-
-        conn.on('error', () => {
-          handleDisconnect('網路傳輸異常');
-        });
-      }
-
-      function startHeartbeat() {
-        clearInterval(pingTimer);
-        lastPongAt = Date.now();
-        pingTimer = setInterval(() => {
-          if (!conn || !conn.open) return;
-          if (Date.now() - lastPongAt > 10000) {
-            handleDisconnect('連線逾時');
-            return;
-          }
-          send({ type: 'PING', ts: Date.now() });
-        }, 3000);
-      }
-
-      function handleDisconnect(msg) {
-        clearInterval(pingTimer);
-        UI.setNetStatus('err', '已斷線');
-        if (Game.mode === 'online' && document.getElementById('screen-game').classList.contains('active')) {
-          UI.showReconnect(msg);
-        }
-      }
-
-      function send(payload) {
-        if (conn && conn.open) {
-          conn.send(payload);
-        }
-      }
-
-      function handlePacket(data) {
-        if (!data || typeof data !== 'object') return;
-        lastPongAt = Date.now();
-
-        switch (data.type) {
-          case 'PING':
-            send({ type: 'PONG', ts: data.ts });
-            break;
-
-          case 'PONG': {
-            const rtt = Math.max(1, Date.now() - data.ts);
-            UI.updatePing(rtt);
-            break;
-          }
-
-          case 'START':
-            UI.closeModal('modal-online');
-            startGame('online', 'O', data.starter || 'X');
-            break;
-
-          case 'MOVE':
-            if (Game.gameOver) return;
-            if (data.step !== Game.step + 1) return;
-            if (Game.turn === Game.myRole) return;
-            executeMove(data.index, false);
-            break;
-
-          case 'REMATCH_REQ':
-            Game.rematchPeer = true;
-            if (Game.rematchMe) {
-              syncNextRound();
-            } else {
-              UI.toast('對手想再來一局！');
-              const btn = document.getElementById('btn-play-again');
-              if (btn) btn.textContent = '⚡ 對手已準備・點此開局';
-            }
-            break;
-
-          case 'RESTART_NOW':
-            Game.starter = data.starter || Game.starter;
-            resetRound();
-            UI.toast('對手已重新開始本局');
-            break;
-        }
-      }
-
-      function createRoom() {
-        cleanup();
-        isHost = true;
-        roomCode = genRoomCode();
-        UI.showWaitStep(roomCode, '正在向信令伺服器註冊房號...');
-
-        peer = createPeer(PREFIX + roomCode);
-        peer.on('open', () => {
-          UI.setWaitStatus('房間已就緒，等待對手連線...');
-        });
-        peer.on('connection', (incomingConn) => {
-          if (conn && conn.open) {
-            incomingConn.close();
-            return;
-          }
-          UI.setWaitStatus('對手已連線，正在建立加密通道...');
-          bindConnection(incomingConn);
-        });
-        peer.on('error', (err) => {
-          if (err.type === 'unavailable-id') {
-            createRoom();
-          } else {
-            UI.setWaitStatus('建立失敗，請確認網路狀態');
-          }
-        });
-      }
-
-      function joinRoom(code) {
-        const clean = code.trim().toUpperCase();
-        if (clean.length !== 4) {
-          UI.setJoinStatus('請輸入 4 碼房號');
-          return;
-        }
-        cleanup();
-        isHost = false;
-        roomCode = clean;
-        UI.setJoinStatus(`正在連線至房間 ${roomCode}...`);
-
-        peer = createPeer();
-        peer.on('open', () => {
-          const targetConn = peer.connect(PREFIX + roomCode, { reliable: true });
-          bindConnection(targetConn);
-        });
-        peer.on('error', (err) => {
-          if (err.type === 'peer-unavailable') {
-            UI.setJoinStatus('找不到該房間，請確認房號是否正確');
-          } else {
-            UI.setJoinStatus('連線失敗，請稍後再試');
-          }
-        });
-      }
-
-      function reconnect() {
-        if (!roomCode) return;
-        UI.toast('正在嘗試重新連線...');
-        if (isHost) {
-          createRoom();
-        } else {
-          joinRoom(roomCode);
-        }
-      }
-
-      return {
-        createRoom,
-        joinRoom,
-        reconnect,
-        send,
-        cleanup,
-        getRoomCode: () => roomCode,
-        isHost: () => isHost
-      };
-    })();
-
-    /* =================================================================
-       5. 畫面渲染與互動控制 (UI)
-       ================================================================= */
-    const UI = (() => {
-      const boardEl = document.getElementById('board');
-      const winSvg = document.getElementById('win-line-svg');
-      const toastEl = document.getElementById('toast');
-      let toastTimer = null;
-
-      function initBoardDOM() {
-        boardEl.innerHTML = '';
-        for (let i = 0; i < 9; i++) {
-          const cell = document.createElement('div');
-          cell.className = 'cell';
-          cell.dataset.index = i;
-          cell.addEventListener('click', () => handleCellClick(i));
-          boardEl.appendChild(cell);
-        }
-      }
-
-      function pieceSVG(player) {
-        if (player === 'X') {
-          return `<svg class="piece-svg piece-x" viewBox="0 0 100 100">
-            <line x1="20" y1="20" x2="80" y2="80" stroke-width="13" stroke-linecap="round"/>
-            <line x1="80" y1="20" x2="20" y2="80" stroke-width="13" stroke-linecap="round"/>
-          </svg>`;
-        }
-        return `<svg class="piece-svg piece-o" viewBox="0 0 100 100">
-          <circle cx="50" cy="50" r="32" fill="none" stroke-width="13"/>
-        </svg>`;
-      }
-
-      function getCellCenter(index) {
-        const cell = boardEl.children[index];
-        const rect = cell.getBoundingClientRect();
-        return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-      }
-
-      function playVanishEffect(index, player) {
-        const cell = boardEl.children[index];
-        const ghost = document.createElement('div');
-        ghost.className = 'vanish-ghost';
-        ghost.innerHTML = pieceSVG(player);
-        cell.appendChild(ghost);
-        setTimeout(() => ghost.remove(), 340);
-
-        const pos = getCellCenter(index);
-        const color = player === 'X'
-          ? getComputedStyle(document.documentElement).getPropertyValue('--neon-x').trim()
-          : getComputedStyle(document.documentElement).getPropertyValue('--neon-o').trim();
-        Particles.emit(pos.x, pos.y, color, 20, 4.4);
-      }
-
-      function renderBoard() {
-        const cells = boardEl.children;
-
-        for (let i = 0; i < 9; i++) {
-          const cell = cells[i];
-          const isX = Game.queues.X.includes(i);
-          const isO = Game.queues.O.includes(i);
-          const owner = isX ? 'X' : (isO ? 'O' : null);
-
-          if (cell.dataset.owner !== (owner || '')) {
-            cell.dataset.owner = owner || '';
-            const existing = cell.querySelector('.piece-svg:not(.vanish-ghost *)');
-            if (existing) existing.remove();
-            if (owner) {
-              cell.insertAdjacentHTML('beforeend', pieceSVG(owner));
-            }
-          }
-
-          cell.classList.toggle('occupied', !!owner);
-        }
-
-        // 更新棋子數量點
-        updateDots('dots-x', Game.queues.X.length, 'filled-x');
-        updateDots('dots-o', Game.queues.O.length, 'filled-o');
-
-        // 更新回合卡片高亮
-        document.getElementById('card-x').classList.toggle('active-x', !Game.gameOver && Game.turn === 'X');
-        document.getElementById('card-o').classList.toggle('active-o', !Game.gameOver && Game.turn === 'O');
-
-        // 更新回合文字
-        const banner = document.getElementById('turn-banner');
-        if (!Game.gameOver) {
-          if (Game.mode === 'online') {
-            banner.textContent = Game.turn === Game.myRole
-              ? `輪到你落子 (${Game.myRole})`
-              : `等待對手落子 (${Game.turn})...`;
-          } else if (Game.mode === 'ai') {
-            banner.textContent = Game.turn === 'X' ? '輪到你落子 (X)' : 'AI 思考中...';
-          } else {
-            banner.textContent = `輪到玩家 ${Game.turn} 落子`;
-          }
-        }
-      }
-
-      function updateDots(id, count, cls) {
-        const dots = document.getElementById(id).children;
-        for (let i = 0; i < 3; i++) {
-          dots[i].classList.toggle(cls, i < count);
-        }
-      }
-
-      function drawWinLine(line, winner) {
-        const wrapRect = document.getElementById('board-wrap').getBoundingClientRect();
-        const p1 = getCellCenter(line[0]);
-        const p2 = getCellCenter(line[2]);
-        const x1 = p1.x - wrapRect.left;
-        const y1 = p1.y - wrapRect.top;
-        const x2 = p2.x - wrapRect.left;
-        const y2 = p2.y - wrapRect.top;
-
-        const color = winner === 'X'
-          ? getComputedStyle(document.documentElement).getPropertyValue('--neon-x').trim()
-          : getComputedStyle(document.documentElement).getPropertyValue('--neon-o').trim();
-
-        winSvg.innerHTML = `<line class="win-line-path"
-          x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"
-          stroke="${color}"
-          style="filter: drop-shadow(0 0 12px ${color});" />`;
-      }
-
-      function clearWinLine() {
-        winSvg.innerHTML = '';
-      }
-
-      function updateScores() {
-        document.getElementById('score-x').textContent = Game.scores.X;
-        document.getElementById('score-o').textContent = Game.scores.O;
-      }
-
-      function showScreen(id) {
-        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-        document.getElementById(id).classList.add('active');
-      }
-
-      function openModal(id) {
-        document.getElementById(id).classList.add('open');
-      }
-
-      function closeModal(id) {
-        document.getElementById(id).classList.remove('open');
-      }
-
-      function toast(msg) {
-        toastEl.textContent = msg;
-        toastEl.classList.add('show');
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
-      }
-
-      function setNetStatus(state, text) {
-        const dot = document.getElementById('net-dot');
-        dot.className = 'status-dot' + (state === 'warn' ? ' warn' : state === 'err' ? ' err' : '');
-        document.getElementById('net-status-text').textContent = text;
-      }
-
-      function updatePing(ms) {
-        const el = document.getElementById('net-ping');
-        el.textContent = `${ms} ms`;
-        if (ms < 100) setNetStatus('ok', 'P2P 已連線');
-        else if (ms < 250) setNetStatus('warn', '延遲略高');
-        else setNetStatus('err', '網路不穩');
-      }
-
-      function showReconnect(msg) {
-        const el = document.getElementById('reconnect-banner');
-        el.querySelector('span').textContent = msg;
-        el.classList.add('show');
-      }
-
-      function hideReconnect() {
-        document.getElementById('reconnect-banner').classList.remove('show');
-      }
-
-      function showWaitStep(code, status) {
-        document.getElementById('online-step-choose').style.display = 'none';
-        document.getElementById('online-step-wait').style.display = 'block';
-        document.getElementById('display-room-code').textContent = code;
-        document.getElementById('online-wait-status').textContent = status;
-      }
-
-      function resetOnlineModal() {
-        document.getElementById('online-step-choose').style.display = 'block';
-        document.getElementById('online-step-wait').style.display = 'none';
-        document.getElementById('online-join-status').textContent = '';
-        document.getElementById('input-room-code').value = '';
-      }
-
-      return {
-        initBoardDOM,
-        renderBoard,
-        playVanishEffect,
-        drawWinLine,
-        clearWinLine,
-        updateScores,
-        showScreen,
-        openModal,
-        closeModal,
-        toast,
-        setNetStatus,
-        updatePing,
-        showReconnect,
-        hideReconnect,
-        showWaitStep,
-        resetOnlineModal,
-        setWaitStatus: (t) => document.getElementById('online-wait-status').textContent = t,
-        setJoinStatus: (t) => document.getElementById('online-join-status').textContent = t,
-        getCellCenter
-      };
-    })();
-
-    /* =================================================================
-       6. 遊戲流程控制
-       ================================================================= */
-    function startGame(mode, myRole = 'X', starter = 'X') {
-      Game.mode = mode;
-      Game.myRole = myRole;
-      Game.starter = starter;
-      Game.scores = { X: 0, O: 0 };
-
-      const labelX = document.getElementById('label-x');
-      const labelO = document.getElementById('label-o');
-      const netBar = document.getElementById('net-bar');
-
-      if (mode === 'local') {
-        labelX.textContent = '玩家 X';
-        labelO.textContent = '玩家 O';
-        netBar.classList.remove('visible');
-      } else if (mode === 'ai') {
-        const diffMap = { easy: '簡單', medium: '中等', hard: '困難' };
-        labelX.textContent = '你 (X)';
-        labelO.textContent = `AI・${diffMap[Game.aiDiff]}`;
-        netBar.classList.remove('visible');
-      } else {
-        labelX.textContent = myRole === 'X' ? '你 (房主)' : '對手 (房主)';
-        labelO.textContent = myRole === 'O' ? '你 (加入)' : '對手 (加入)';
-        netBar.classList.add('visible');
-        document.getElementById('net-room-pill').textContent = Net.getRoomCode();
-      }
-
-      UI.hideReconnect();
-      UI.updateScores();
-      UI.closeModal('modal-online');
-      UI.showScreen('screen-game');
-      resetRound();
-    }
-
-    function resetRound() {
-      Game.queues = { X: [], O: [] };
-      Game.turn = Game.starter;
-      Game.step = 0;
-      Game.gameOver = false;
-      Game.isLocked = false;
-      Game.rematchMe = false;
-      Game.rematchPeer = false;
-
-      UI.clearWinLine();
-      UI.closeModal('modal-gameover');
-      UI.renderBoard();
-
-      if (Game.mode === 'ai' && Game.turn === 'O') {
-        triggerAIMove();
-      }
-    }
-
-    function handleCellClick(index) {
-      if (Game.gameOver || Game.isLocked) return;
-      if (Game.queues.X.includes(index) || Game.queues.O.includes(index)) return;
-      if (Game.mode === 'online' && Game.turn !== Game.myRole) return;
-      if (Game.mode === 'ai' && Game.turn !== 'X') return;
-
-      const nextStep = Game.step + 1;
-      if (Game.mode === 'online') {
-        Net.send({ type: 'MOVE', index, step: nextStep });
-      }
-      executeMove(index, true);
-    }
-
-    function executeMove(index, isLocalAction) {
-      if (Game.gameOver) return;
-      const player = Game.turn;
-      const q = Game.queues[player];
-
-      // 若已有 3 顆棋子，先移除最早的那顆並觸發消散特效
-      if (q.length === 3) {
-        const removedIdx = q.shift();
-        UI.playVanishEffect(removedIdx, player);
-        SoundFX.playVanish();
-      }
-
-      q.push(index);
-      Game.step += 1;
-      SoundFX.playPlace(player);
-
-      const pos = UI.getCellCenter(index);
-      const color = player === 'X'
-        ? getComputedStyle(document.documentElement).getPropertyValue('--neon-x').trim()
-        : getComputedStyle(document.documentElement).getPropertyValue('--neon-o').trim();
-      Particles.emit(pos.x, pos.y, color, 10, 2.8);
-
-      const winLine = getWinningLine(q);
-      if (winLine) {
-        Game.gameOver = true;
-        Game.scores[player] += 1;
-        UI.renderBoard();
-        UI.updateScores();
-        UI.drawWinLine(winLine, player);
-        SoundFX.playWin();
-        Particles.fireworks(color);
-
-        const banner = document.getElementById('turn-banner');
-        banner.textContent = `🎉 玩家 ${player} 連成一線！`;
-
-        setTimeout(() => showGameOverModal(player), 650);
-        return;
-      }
-
-      Game.turn = player === 'X' ? 'O' : 'X';
-      UI.renderBoard();
-
-      if (Game.mode === 'ai' && Game.turn === 'O') {
-        triggerAIMove();
-      }
-    }
-
-    function triggerAIMove() {
-      Game.isLocked = true;
-      setTimeout(() => {
-        if (Game.gameOver || Game.mode !== 'ai') return;
-        const move = AI.chooseMove(Game.queues.X, Game.queues.O, Game.aiDiff);
-        Game.isLocked = false;
-        if (move !== -1) executeMove(move, false);
-      }, 360);
-    }
-
-    function showGameOverModal(winner) {
-      const titleEl = document.getElementById('go-title');
-      const iconEl = document.getElementById('go-icon');
-      const scoreEl = document.getElementById('go-score');
-      const btnAgain = document.getElementById('btn-play-again');
-
-      btnAgain.disabled = false;
-      btnAgain.textContent = Game.rematchPeer ? '⚡ 對手已準備・點此開局' : '⚡ 再來一局';
-
-      if (Game.mode === 'online' || Game.mode === 'ai') {
-        const iWon = winner === Game.myRole;
-        iconEl.textContent = iWon ? '🏆' : '💥';
-        titleEl.textContent = iWon ? '你贏得了勝利！' : '惜敗，再戰一局！';
-      } else {
-        iconEl.textContent = '🏆';
-        titleEl.textContent = `玩家 ${winner} 獲勝！`;
-      }
-
-      titleEl.style.color = winner === 'X' ? 'var(--neon-x)' : 'var(--neon-o)';
-      scoreEl.textContent = `目前戰績：X ${Game.scores.X} - ${Game.scores.O} O`;
-      UI.openModal('modal-gameover');
-    }
-
-    function syncNextRound() {
-      Game.starter = Game.starter === 'X' ? 'O' : 'X';
-      resetRound();
-    }
-
-    function copyText(text, successMsg) {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(() => UI.toast(successMsg)).catch(() => fallbackCopy(text, successMsg));
-      } else {
-        fallbackCopy(text, successMsg);
-      }
-    }
-
-    function fallbackCopy(text, successMsg) {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      try {
-        document.execCommand('copy');
-        UI.toast(successMsg);
-      } catch (_) {
-        UI.toast('複製失敗，請手動複製');
-      }
-      ta.remove();
-    }
-
-    /* =================================================================
-       7. 事件綁定與初始化
-       ================================================================= */
-    UI.initBoardDOM();
-
-    document.getElementById('btn-sound').addEventListener('click', (e) => {
-      const on = SoundFX.toggle();
-      e.currentTarget.textContent = on ? '🔊' : '🔇';
-    });
-
-    document.getElementById('btn-rules').addEventListener('click', () => {
-      SoundFX.playClick();
-      UI.openModal('modal-rules');
-    });
-    document.getElementById('btn-close-rules').addEventListener('click', () => {
-      SoundFX.playClick();
-      UI.closeModal('modal-rules');
-    });
-
-    document.getElementById('btn-mode-local').addEventListener('click', () => {
-      SoundFX.playClick();
-      startGame('local', 'X', 'X');
-    });
-
-    document.querySelectorAll('.diff-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        SoundFX.playClick();
-        Game.aiDiff = btn.dataset.diff;
-        startGame('ai', 'X', 'X');
-      });
-    });
-
-    document.getElementById('btn-mode-online').addEventListener('click', () => {
-      SoundFX.playClick();
-      UI.resetOnlineModal();
-      UI.openModal('modal-online');
-    });
-
-    document.getElementById('btn-create-room').addEventListener('click', () => {
-      SoundFX.playClick();
-      Net.createRoom();
-    });
-
-    document.getElementById('btn-join-room').addEventListener('click', () => {
-      SoundFX.playClick();
-      Net.joinRoom(document.getElementById('input-room-code').value);
-    });
-
-    document.getElementById('btn-copy-code').addEventListener('click', () => {
-      SoundFX.playClick();
-      copyText(Net.getRoomCode(), `已複製房號：${Net.getRoomCode()}`);
-    });
-
-    document.getElementById('btn-copy-link').addEventListener('click', () => {
-      SoundFX.playClick();
-      const url = `${window.location.origin}${window.location.pathname}?room=${Net.getRoomCode()}`;
-      copyText(url, '已複製邀請連結！');
-    });
-
-    document.getElementById('net-room-pill').addEventListener('click', () => {
-      copyText(Net.getRoomCode(), `已複製房號：${Net.getRoomCode()}`);
-    });
-
-    document.getElementById('btn-close-online').addEventListener('click', () => {
-      SoundFX.playClick();
-      Net.cleanup();
-      UI.closeModal('modal-online');
-    });
-
-    document.getElementById('btn-reconnect').addEventListener('click', () => {
-      SoundFX.playClick();
-      Net.reconnect();
-    });
-
-    document.getElementById('btn-restart').addEventListener('click', () => {
-      SoundFX.playClick();
-      if (Game.mode === 'online') {
-        Game.starter = Game.starter === 'X' ? 'O' : 'X';
-        Net.send({ type: 'RESTART_NOW', starter: Game.starter });
-        resetRound();
-        UI.toast('已同步重新開局');
-      } else {
-        resetRound();
-      }
-    });
-
-    function backToLobby() {
-      SoundFX.playClick();
-      if (Game.mode === 'online') Net.cleanup();
-      UI.closeModal('modal-gameover');
-      UI.showScreen('screen-lobby');
-    }
-    document.getElementById('btn-back-lobby').addEventListener('click', backToLobby);
-    document.getElementById('btn-go-lobby').addEventListener('click', backToLobby);
-
-    document.getElementById('btn-play-again').addEventListener('click', (e) => {
-      SoundFX.playClick();
-      if (Game.mode === 'online') {
-        Game.rematchMe = true;
-        Net.send({ type: 'REMATCH_REQ' });
-        if (Game.rematchPeer) {
-          syncNextRound();
-        } else {
-          e.currentTarget.disabled = true;
-          e.currentTarget.textContent = '⏳ 等待對手確認...';
-        }
-      } else {
-        syncNextRound();
-      }
-    });
-
-    window.addEventListener('DOMContentLoaded', () => {
-      const params = new URLSearchParams(window.location.search);
-      const roomParam = params.get('room');
-      if (roomParam && /^[A-Za-z0-9]{4}$/.test(roomParam.trim())) {
-        const code = roomParam.trim().toUpperCase();
-        window.history.replaceState({}, document.title, window.location.pathname);
-        UI.resetOnlineModal();
-        document.getElementById('input-room-code').value = code;
-        UI.openModal('modal-online');
-        Net.joinRoom(code);
-      }
-    });
-  </script>
+  <!-- =====================================
+       彈窗 4：造型與特效商店 (Shop)
+       ===================================== -->
+  <div class="modal-backdrop" id="modal-shop">
+    <div class="modal-box modal-tall">
+      <div class="modal-header-row">
+        <div class="modal-title" style="margin:0">🎨 造型商店</div>
+        <div class="coin-pill">🪙 <span id="shop-coins">0</span></div>
+      </div>
+      <div class="shop-tabs">
+        <button class="shop-tab active" data-tab="skins">棋子造型</button>
+        <button class="shop-tab" data-tab="effects">粒子特效</button>
+        <button class="shop-tab" data-tab="themes">棋盤主題</button>
+      </div>
+      <div class="shop-grid" id="shop-grid"></div>
+      <button class="btn full mt-12" id="btn-close-shop">關閉商店</button>
+    </div>
+  </div>
+
+  <!-- =====================================
+       彈窗 5：全球排行榜 (Leaderboard)
+       ===================================== -->
+  <div class="modal-backdrop" id="modal-leaderboard">
+    <div class="modal-box modal-tall">
+      <div class="modal-title">🏆 ELO 排行榜</div>
+      <div class="lb-list" id="lb-list"></div>
+      <div class="muted-center mt-8" id="lb-hint"></div>
+      <button class="btn full mt-12" id="btn-close-lb">關閉</button>
+    </div>
+  </div>
+
+  <!-- =====================================
+       彈窗 6：帳號與雲端同步 (Account)
+       ===================================== -->
+  <div class="modal-backdrop" id="modal-account">
+    <div class="modal-box modal-tall">
+      <div class="modal-title">👤 玩家檔案</div>
+      <div class="acc-status" id="acc-status">目前為本地訪客模式</div>
+
+      <div class="acc-stats" id="acc-stats"></div>
+
+      <div class="field-row">
+        <input type="text" id="acc-name-input" class="text-input" maxlength="12" placeholder="輸入你的暱稱" />
+        <button class="btn btn-primary" id="btn-save-name">儲存</button>
+      </div>
+
+      <div id="acc-auth-section">
+        <div class="divider">雲端帳號同步</div>
+        <button class="btn btn-primary full mb-8" id="btn-google-login">🔵 Google 一鍵登入</button>
+        <input type="email" id="acc-email" class="text-input full mb-8" placeholder="Email" />
+        <input type="password" id="acc-pass" class="text-input full mb-8" placeholder="密碼（至少 6 碼）" />
+        <div class="btn-row">
+          <button class="btn" id="btn-email-login">登入</button>
+          <button class="btn" id="btn-email-reg">註冊新帳號</button>
+        </div>
+      </div>
+
+      <button class="btn btn-danger full mt-12" id="btn-logout" style="display:none;">登出雲端帳號</button>
+      <div class="muted-center mt-8" id="acc-cloud-tip"></div>
+      <button class="btn full mt-12" id="btn-close-acc">關閉</button>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
 </body>
 </html>
