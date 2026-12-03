@@ -7,12 +7,13 @@
 import { SKINS, EFFECTS, THEMES, REWARDS, calcEloDelta, todayKey } from './catalog.js';
 
 const FIREBASE_CONFIG = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: ""
+  apiKey: "AIzaSyDKhsEig3W2IPNCCFR9BH09zPH7d1j191Y",
+  authDomain: "ooxx-6110a.firebaseapp.com",
+  projectId: "ooxx-6110a",
+  storageBucket: "ooxx-6110a.firebasestorage.app",
+  messagingSenderId: "1028717778465",
+  appId: "1:1028717778465:web:4bad736c24ff107f17b560",
+  measurementId: "G-SEPEFPFR4D"
 };
 
 const LOCAL_KEY = 'inf_ttt_profile_v2';
