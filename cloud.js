@@ -155,9 +155,7 @@ export const Cloud = (() => {
 
   async function claimDaily() {
     const today = todayKey();
-    if (profile.lastDaily === today) {
-      return { ok: false, msg: '今天已經簽到過囉！' };
-    }
+    
     if (isLoggedIn()) {
       const { doc, runTransaction, serverTimestamp } = fb.fsMod;
       const ref = doc(fb.db, 'users', user.uid);
@@ -191,7 +189,7 @@ export const Cloud = (() => {
     const { item, ownKey, eqKey } = resolveCatalog(type, id);
     if (!item) throw new Error('找不到此商品');
     if (profile[ownKey].includes(id)) return equipItem(type, id);
-    if (profile.coins < item.price) throw new Error('金幣不足');
+    
 
     if (isLoggedIn()) {
       const { doc, runTransaction } = fb.fsMod;
@@ -201,7 +199,7 @@ export const Cloud = (() => {
         const cur = snap.data();
         const owned = cur[ownKey] || [];
         if (owned.includes(id)) return;
-        if ((cur.coins || 0) < item.price) throw new Error('金幣不足');
+       
         const nextOwned = [...owned, id];
         const nextCoins = cur.coins - item.price;
         tx.update(ref, {
